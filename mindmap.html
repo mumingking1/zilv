@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>思维导图 - 全面提升自己</title>
+<style>
+/* ===== CSS 变量 ===== */
+:root {
+  --bg: #f8f8f6;
+  --node-bg: #ffffff;
+  --node-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --node-hover-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  --text: #334155;
+  --text-light: #64748b;
+  --line: #dde1e7;
+  --line-hover: #c0c8d4;
+  --root-bg: #1e293b;
+  --root-text: #f1f5f9;
+  --accent-1: #7a9a7e;
+  --accent-2: #6d8fb8;
+  --accent-3: #c49a7a;
+  --accent-4: #8e82b4;
+  --accent-5: #6daa94;
+  --accent-6: #c4828e;
+  --accent-7: #6d8aa8;
+  --danger: #d4756b;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", sans-serif;
+  --transition: 0.18s ease;
+}
+
+/* ===== 全局样式 ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ===== 工具栏 ===== */
+.toolbar {
+  position: fixed; z-index: 100;
+  top: 20px; right: 20px;
+  display: flex; gap: 6px;
+}
+.toolbar button {
+  width: 36px; height: 36px;
+  border: 1px solid #e2e6eb;
+  border-radius: var(--radius-sm);
+  background: var(--node-bg);
+  color: var(--text-light);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition);
+  box-shadow: var(--node-shadow);
+}
+.toolbar button:hover {
+  background: #f1f5f9;
+  color: var(--text);
+  border-color: #c8cdd5;
+}
+.toolbar button:active { transform: scale(0.94); }
+
+.toolbar .hint {
+  display: flex; align-items: center;
+  font-size: 12px; color: var(--text-light);
+  padding: 0 10px;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .toolbar { top: 12px; right: 12px; gap: 4px; }
+  .toolbar button { width: 32px; height: 32px; font-size: 16px; }
+  .toolbar .hint { display: none; }
+}
+
+/* ===== 画布 ===== */
+.canvas-container {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  cursor: grab;
+}
+.canvas-container:active { cursor: grabbing; }
+.canvas-container.dragging-node { cursor: default; }
+
+.canvas {
+  position: relative;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* ===== SVG 连线层 ===== */
+.lines-layer {
+  position: absolute; top: 0; left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.lines-layer path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transition: stroke var(--transition), stroke-width var(--transition);
+}
+.lines-layer path.drop-highlight {
+  stroke: #7a9a7e;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0 3px rgba(122,154,126,0.3));
+}
+
+/* ===== 节点层 ===== */
+.nodes-layer {
+  position: absolute; top: 0; left: 0;
+}
+
+/* ===== 节点 ===== */
+.node {
+  position: absolute;
+  display: flex; align-items: center;
+  background: var(--node-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--node-shadow);
+  cursor: default;
+  transition: box-shadow var(--transition), border-color var(--transition);
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+}
+.node:hover { box-shadow: var(--node-hover-shadow); }
+
+/* 根节点 */
+.node.root {
+  background: var(--root-bg);
+  color: var(--root-text);
+  font-size: 18px;
+  font-weight: 600;
+  padding: 14px 22px;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(30,41,59,0.15);
+}
+.node.root .node-text { color: var(--root-text); }
+
+/* 一级节点（分类）- 左侧彩色边框 */
+.node.level-1 {
+  border-left: 4px solid transparent;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 11px 18px 11px 14px;
+}
+.node.accent-1 { border-left-color: var(--accent-1); }
+.node.accent-2 { border-left-color: var(--accent-2); }
+.node.accent-3 { border-left-color: var(--accent-3); }
+.node.accent-4 { border-left-color: var(--accent-4); }
+.node.accent-5 { border-left-color: var(--accent-5); }
+.node.accent-6 { border-left-color: var(--accent-6); }
+.node.accent-7 { border-left-color: var(--accent-7); }
+
+/* 更深层级节点 */
+.node.level-deep {
+  font-size: 13px;
+  font-weight: 400;
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid #eef0f3;
+}
+
+/* ===== 节点文字 ===== */
+.node-text {
+  cursor: text;
+  outline: none;
+  min-width: 4px;
+  color: var(--text);
+}
+.node-text:empty::before {
+  content: '双击编辑';
+  color: #c0c8d4;
+  pointer-events: none;
+}
+
+/* 编辑模式 */
+.node.editing {
+  box-shadow: 0 0 0 2px rgba(122,154,126,0.3);
+  border-color: #b0c8b4;
+  z-index: 10;
+}
+.node.editing .node-text {
+  outline: none;
+  min-width: 20px;
+}
+
+/* ===== 操作按钮 ===== */
+.node-actions {
+  display: flex; gap: 2px;
+  margin-left: 6px;
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+.node:hover .node-actions,
+.node.touch-device .node-actions { opacity: 1; }
+
+.node-actions button {
+  width: 22px; height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-light);
+  font-size: 15px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition);
+  line-height: 1;
+}
+.node-actions button:hover {
+  background: #f1f5f9;
+  color: var(--text);
+}
+.node-actions .btn-add:hover { color: #5a9a6e; background: #edf7f0; }
+.node-actions .btn-del:hover { color: var(--danger); background: #fef2f0; }
+
+.root .node-actions .btn-del { display: none; }
+
+/* 触摸设备上按钮常显 */
+@media (pointer: coarse) {
+  .node-actions { opacity: 0.5; }
+  .node-actions button { width: 26px; height: 26px; font-size: 18px; }
+}
+
+/* ===== 拖拽 ===== */
+.drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.85;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+  border-radius: var(--radius);
+  padding: 10px 18px;
+  background: #fff;
+  font-size: 14px;
+  font-family: var(--font);
+  white-space: nowrap;
+}
+
+.drop-target {
+  border: 2px dashed #7a9a7e !important;
+  background: #f5faf7 !important;
+}
+
+.drop-indicator {
+  position: absolute;
+  height: 2.5px;
+  background: #7a9a7e;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 999;
+  box-shadow: 0 0 6px rgba(122,154,126,0.4);
+}
+
+/* ===== 响应式 ===== */
+@media (max-width: 640px) {
+  .node.root { font-size: 16px; padding: 12px 18px; }
+  .node.level-1 { font-size: 13px; padding: 9px 14px 9px 10px; }
+  .node.level-deep { font-size: 12px; padding: 7px 10px; }
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar" id="toolbar">
+  <span class="hint">滚轮缩放 · 拖拽平移</span>
+  <button id="btn-zoom-in" title="放大">+</button>
+  <button id="btn-zoom-out" title="缩小">−</button>
+  <button id="btn-fit" title="适应屏幕">⊡</button>
+  <button id="btn-reset" title="重置数据">↺</button>
+</div>
+
+<div class="canvas-container" id="canvas-container">
+  <div class="canvas" id="canvas">
+    <svg class="lines-layer" id="lines-layer"></svg>
+    <div class="nodes-layer" id="nodes-layer"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  配置常量
+// ============================================================
+const CONFIG = {
+  H_GAP: 130,
+  V_GAP: 12,
+  NODE_HEIGHT: 44,
+  NODE_PADDING_X: 18,
+  NODE_PADDING_Y: 11,
+  ROOT_PADDING_X: 24,
+  ROOT_PADDING_Y: 14,
+  MIN_WIDTH: 80,
+  ROOT_MIN_WIDTH: 140,
+  MAX_WIDTH: 240,
+  ZOOM_MIN: 0.15,
+  ZOOM_MAX: 2.5,
+  ZOOM_STEP: 0.12,
+  INITIAL_PADDING: 60,
+  DRAG_THRESHOLD: 5,
+  SAVE_DELAY: 400,
+};
+
+const STORAGE_KEY = 'mindmap-self-improvement';
+
+const ACCENT_CLASSES = ['accent-1','accent-2','accent-3','accent-4','accent-5','accent-6','accent-7'];
+
+// ============================================================
+//  预设数据
+// ============================================================
+const DEFAULT_DATA = {
+  id: '',
+  text: '全面提升自己',
+  children: [
+    { id: '', text: '认知提升', children: [] },
+    { id: '', text: '自律习惯', children: [] },
+    { id: '', text: '学习技能', children: [] },
+    { id: '', text: '情绪管理', children: [] },
+    { id: '', text: '体态健康', children: [] },
+    { id: '', text: '社交情商', children: [] },
+    { id: '', text: '财富思维', children: [] },
+  ]
+};
+
+// ============================================================
+//  工具函数
+// ============================================================
+let _idCounter = Date.now();
+function genId() { return 'n' + (_idCounter++); }
+
+function assignIds(node) {
+  if (!node.id) node.id = genId();
+  node.children.forEach(assignIds);
+}
+
+const _measureCtx = document.createElement('canvas').getContext('2d');
+function measureText(text, fontSize, fontWeight) {
+  _measureCtx.font = `${fontWeight || '400'} ${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+  return _measureCtx.measureText(text).width;
+}
+
+function nodeFontSize(depth) {
+  return depth === 0 ? 18 : depth === 1 ? 15 : 13;
+}
+function nodeFontWeight(depth) {
+  return depth === 0 ? '600' : depth === 1 ? '500' : '400';
+}
+function nodePaddingX(depth) {
+  return depth === 0 ? CONFIG.ROOT_PADDING_X : CONFIG.NODE_PADDING_X;
+}
+function nodeMinWidth(depth) {
+  return depth === 0 ? CONFIG.ROOT_MIN_WIDTH : CONFIG.MIN_WIDTH;
+}
+
+// ============================================================
+//  数据存储
+// ============================================================
+let mindmapData = null;
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(mindmapData));
+  } catch(e) { /* quota exceeded, ignore */ }
+}
+
+let _saveTimer = null;
+function scheduleSave() {
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(saveData, CONFIG.SAVE_DELAY);
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (data && data.text && Array.isArray(data.children)) {
+        return data;
+      }
+    }
+  } catch(e) { /* corrupted data */ }
+  return null;
+}
+
+function resetData() {
+  mindmapData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  assignIds(mindmapData);
+  saveData();
+  fullRender();
+}
+
+// ============================================================
+//  布局计算
+// ============================================================
+let maxWidthsPerDepth = [];
+let nodeLayouts = {};  // id -> { x, y, width, height }
+
+function computeLayout(node, depth) {
+  const fontSize = nodeFontSize(depth);
+  const fontWeight = nodeFontWeight(depth);
+  const padX = nodePaddingX(depth);
+  const minW = nodeMinWidth(depth);
+
+  const textW = measureText(node.text, fontSize, fontWeight);
+  const width = Math.min(CONFIG.MAX_WIDTH, Math.max(minW, textW + padX * 2));
+  const height = depth === 0 ? 48 : depth === 1 ? 42 : 38;
+
+  if (node.children.length === 0) {
+    nodeLayouts[node.id] = { width, height, subtreeHeight: height };
+  } else {
+    let totalH = 0;
+    for (const child of node.children) {
+      computeLayout(child, depth + 1);
+      totalH += nodeLayouts[child.id].subtreeHeight;
+    }
+    totalH += (node.children.length - 1) * CONFIG.V_GAP;
+    nodeLayouts[node.id] = { width, height, subtreeHeight: Math.max(height, totalH) };
+  }
+
+  // Track max width per depth
+  if (!maxWidthsPerDepth[depth] || width > maxWidthsPerDepth[depth]) {
+    maxWidthsPerDepth[depth] = width;
+  }
+}
+
+function computeXPositions() {
+  const xs = [];
+  let x = 0;
+  for (let d = 0; d < maxWidthsPerDepth.length; d++) {
+    xs[d] = x;
+    x += maxWidthsPerDepth[d] + CONFIG.H_GAP;
+  }
+  return xs;
+}
+
+function assignPositions(node, depth, yStart, xPositions) {
+  const layout = nodeLayouts[node.id];
+  const x = xPositions[depth];
+  const y = yStart + layout.subtreeHeight / 2;
+
+  layout.x = x;
+  layout.y = y;
+  layout.depth = depth;
+  layout.xPositions = xPositions;
+
+  if (node.children.length > 0) {
+    let cy = yStart;
+    for (const child of node.children) {
+      assignPositions(child, depth + 1, cy, xPositions);
+      cy += nodeLayouts[child.id].subtreeHeight + CONFIG.V_GAP;
+    }
+  }
+}
+
+function layoutAll(root) {
+  maxWidthsPerDepth = [];
+  nodeLayouts = {};
+  computeLayout(root, 0);
+  const xPositions = computeXPositions();
+  assignPositions(root, 0, 0, xPositions);
+}
+
+// ============================================================
+//  节点查找
+// ============================================================
+function findNode(id, node) {
+  if (node.id === id) return node;
+  for (const child of node.children) {
+    const found = findNode(id, child);
+    if (found) return found;
+  }
+  return null;
+}
+
+function findParent(id, node, parent) {
+  if (!node) return null;
+  for (let i = 0; i < node.children.length; i++) {
+    if (node.children[i].id === id) return { parent: node, index: i };
+    const found = findParent(id, node.children[i], node);
+    if (found) return found;
+  }
+  return null;
+}
+
+function isDescendant(ancestor, node) {
+  if (ancestor.id === node.id) return true;
+  for (const child of ancestor.children) {
+    if (isDescendant(child, node)) return true;
+  }
+  return false;
+}
+
+// ============================================================
+//  数据操作
+// ============================================================
+function addChildNode(parentId) {
+  const parent = findNode(parentId, mindmapData);
+  if (!parent) return null;
+  const child = { id: genId(), text: '', children: [] };
+  parent.children.push(child);
+  scheduleSave();
+  return child;
+}
+
+function deleteNode(nodeId) {
+  if (nodeId === mindmapData.id) return false; // 不可删除根节点
+  const info = findParent(nodeId, mindmapData, null);
+  if (!info) return false;
+  info.parent.children.splice(info.index, 1);
+  scheduleSave();
+  return true;
+}
+
+function moveNode(nodeId, newParentId, newIndex) {
+  if (nodeId === mindmapData.id) return false;
+  // 防止移到自己的后代下
+  const newParent = findNode(newParentId, mindmapData);
+  if (!newParent) return false;
+  const node = findNode(nodeId, mindmapData);
+  if (!node) return false;
+  if (isDescendant(node, newParent)) return false;
+
+  // 从旧父节点移除
+  const oldInfo = findParent(nodeId, mindmapData, null);
+  if (!oldInfo) return false;
+  oldInfo.parent.children.splice(oldInfo.index, 1);
+
+  // 如果移动到同一个父节点且原位置在插入位置之前，索引要减1
+  let idx = newIndex;
+  if (oldInfo.parent.id === newParentId && oldInfo.index < newIndex) {
+    idx--;
+  }
+
+  // 插入新位置
+  newParent.children.splice(idx, 0, node);
+  scheduleSave();
+  return true;
+}
+
+function reorderNode(nodeId, newIndex) {
+  const info = findParent(nodeId, mindmapData, null);
+  if (!info) return false;
+  const children = info.parent.children;
+  if (newIndex < 0 || newIndex >= children.length) return false;
+  const [node] = children.splice(info.index, 1);
+  const idx = info.index < newIndex ? newIndex - 1 : newIndex;
+  children.splice(idx >= 0 ? idx : 0, 0, node);
+  scheduleSave();
+  return true;
+}
+
+function updateNodeText(nodeId, text) {
+  const node = findNode(nodeId, mindmapData);
+  if (!node) return;
+  node.text = text.trim();
+  scheduleSave();
+}
+
+// ============================================================
+//  渲染引擎
+// ============================================================
+const canvasEl = document.getElementById('canvas');
+const linesLayer = document.getElementById('lines-layer');
+const nodesLayer = document.getElementById('nodes-layer');
+const container = document.getElementById('canvas-container');
+
+function fullRender() {
+  layoutAll(mindmapData);
+  renderLines();
+  renderNodes();
+}
+
+// ---- 连线渲染 ----
+function renderLines() {
+  const svg = linesLayer;
+  // 计算画布总尺寸
+  let maxX = 0, maxY = 0;
+  for (const [id, layout] of Object.entries(nodeLayouts)) {
+    maxX = Math.max(maxX, layout.x + layout.width + 40);
+    maxY = Math.max(maxY, layout.y + layout.height + 40);
+  }
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('width', maxX);
+  svg.setAttribute('height', maxY);
+  svg.style.width = maxX + 'px';
+  svg.style.height = maxY + 'px';
+
+  let paths = '';
+
+  function walk(node) {
+    const pl = nodeLayouts[node.id];
+    if (!pl) return;
+
+    for (const child of node.children) {
+      const cl = nodeLayouts[child.id];
+      if (!cl) continue;
+
+      const x1 = pl.x + pl.width;
+      const y1 = pl.y + pl.height / 2;
+      const x2 = cl.x;
+      const y2 = cl.y + cl.height / 2;
+
+      const dx = Math.max(30, (x2 - x1) * 0.45);
+      paths += `<path id="line-${child.id}" d="M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}" data-parent="${node.id}" data-child="${child.id}"/>`;
+
+      walk(child);
+    }
+  }
+
+  walk(mindmapData);
+  svg.innerHTML = paths;
+}
+
+// ---- 节点渲染 ----
+function renderNodes() {
+  nodesLayer.innerHTML = '';
+
+  function walk(node, accentIdx) {
+    const layout = nodeLayouts[node.id];
+    if (!layout) return;
+
+    const depth = layout.depth;
+    const el = document.createElement('div');
+    el.className = 'node';
+    el.dataset.nodeId = node.id;
+    el.style.left = layout.x + 'px';
+    el.style.top = (layout.y - layout.height / 2) + 'px';
+    el.style.minWidth = layout.width + 'px';
+    el.style.maxWidth = CONFIG.MAX_WIDTH + 'px';
+
+    if (depth === 0) {
+      el.classList.add('root');
+    } else if (depth === 1) {
+      el.classList.add('level-1', ACCENT_CLASSES[accentIdx % ACCENT_CLASSES.length]);
+    } else {
+      el.classList.add('level-deep');
+    }
+
+    // 文字区域
+    const textSpan = document.createElement('span');
+    textSpan.className = 'node-text';
+    textSpan.contentEditable = 'false';
+    textSpan.textContent = node.text || '';
+    textSpan.dataset.nodeId = node.id;
+    el.appendChild(textSpan);
+
+    // 操作按钮
+    const actions = document.createElement('span');
+    actions.className = 'node-actions';
+
+    const btnAdd = document.createElement('button');
+    btnAdd.className = 'btn-add';
+    btnAdd.innerHTML = '+';
+    btnAdd.title = '添加子节点';
+    actions.appendChild(btnAdd);
+
+    const btnDel = document.createElement('button');
+    btnDel.className = 'btn-del';
+    btnDel.innerHTML = '×';
+    btnDel.title = '删除节点';
+    actions.appendChild(btnDel);
+
+    el.appendChild(actions);
+
+    // 触摸设备标记
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      el.classList.add('touch-device');
+    }
+
+    nodesLayer.appendChild(el);
+
+    // 递归渲染子节点，传递 accent index
+    let childAccent = 0;
+    for (const child of node.children) {
+      walk(child, depth === 0 ? childAccent : accentIdx);
+      childAccent++;
+    }
+  }
+
+  walk(mindmapData, 0);
+
+  // 更新画布尺寸
+  let maxX = 0, maxY = 0;
+  for (const [, layout] of Object.entries(nodeLayouts)) {
+    maxX = Math.max(maxX, layout.x + layout.width + 40);
+    maxY = Math.max(maxY, layout.y + layout.height / 2 + 40);
+  }
+  canvasEl.style.width = maxX + 'px';
+  canvasEl.style.height = maxY + 'px';
+}
+
+// ============================================================
+//  画布平移与缩放
+// ============================================================
+let panX = 0, panY = 0;
+let zoom = 1;
+
+function applyTransform() {
+  canvasEl.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+}
+
+function screenToCanvas(sx, sy) {
+  return {
+    x: (sx - panX) / zoom,
+    y: (sy - panY) / zoom,
+  };
+}
+
+function fitToScreen() {
+  let maxX = 0, maxY = 0;
+  for (const [, layout] of Object.entries(nodeLayouts)) {
+    maxX = Math.max(maxX, layout.x + layout.width);
+    maxY = Math.max(maxY, layout.y + layout.height / 2);
+  }
+  const cw = container.clientWidth;
+  const ch = container.clientHeight;
+  const pad = CONFIG.INITIAL_PADDING;
+  const zw = (cw - pad * 2) / maxX;
+  const zh = (ch - pad * 2) / maxY;
+  zoom = Math.min(zw, zh, 1.2);
+  zoom = Math.max(CONFIG.ZOOM_MIN, Math.min(CONFIG.ZOOM_MAX, zoom));
+  panX = (cw - maxX * zoom) / 2;
+  panY = (ch - maxY * zoom) / 2;
+  applyTransform();
+}
+
+function zoomAt(sx, sy, delta) {
+  const before = screenToCanvas(sx, sy);
+  zoom += delta;
+  zoom = Math.max(CONFIG.ZOOM_MIN, Math.min(CONFIG.ZOOM_MAX, zoom));
+  applyTransform();
+  const after = screenToCanvas(sx, sy);
+  panX += (after.x - before.x) * zoom;
+  panY += (after.y - before.y) * zoom;
+  applyTransform();
+}
+
+// ---- 全局指针追踪 (支持双指缩放) ----
+const activePointers = new Map();
+
+document.addEventListener('pointerdown', function(e) {
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+}, true);
+
+document.addEventListener('pointermove', function(e) {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+}, true);
+
+document.addEventListener('pointerup', function(e) {
+  activePointers.delete(e.pointerId);
+}, true);
+
+document.addEventListener('pointerleave', function(e) {
+  activePointers.delete(e.pointerId);
+}, true);
+
+document.addEventListener('pointercancel', function(e) {
+  activePointers.delete(e.pointerId);
+}, true);
+
+// ---- 画布平移与双指缩放 ----
+let isPanning = false;
+let panStartX = 0, panStartY = 0;
+let panStartPX = 0, panStartPY = 0;
+let lastPinchDist = 0;
+
+const BG_TARGETS = new Set(['canvas-container', undefined]);
+function isBackgroundTarget(el) {
+  return el === container || el === canvasEl || el === nodesLayer || el === linesLayer || el.id === 'canvas-container';
+}
+
+container.addEventListener('pointerdown', function(e) {
+  if (dragState) return; // 拖拽中不启动平移
+  if (!isBackgroundTarget(e.target)) return;
+
+  if (activePointers.size === 1) {
+    isPanning = true;
+    panStartX = e.clientX;
+    panStartY = e.clientY;
+    panStartPX = panX;
+    panStartPY = panY;
+    container.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+});
+
+container.addEventListener('pointermove', function(e) {
+  // 双指缩放
+  if (activePointers.size >= 2) {
+    isPanning = false;
+    const pts = Array.from(activePointers.values());
+    const dx = pts[0].x - pts[1].x;
+    const dy = pts[0].y - pts[1].y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (lastPinchDist > 0) {
+      const cx = (pts[0].x + pts[1].x) / 2;
+      const cy = (pts[0].y + pts[1].y) / 2;
+      const scale = dist / lastPinchDist;
+      const dz = (scale - 1) * zoom;
+      zoomAt(cx, cy, dz);
+    }
+    lastPinchDist = dist;
+    return;
+  }
+
+  lastPinchDist = 0;
+
+  if (!isPanning) return;
+  panX = panStartPX + (e.clientX - panStartX);
+  panY = panStartPY + (e.clientY - panStartY);
+  applyTransform();
+});
+
+function endPan() {
+  isPanning = false;
+  lastPinchDist = 0;
+}
+
+container.addEventListener('pointerup', function(e) {
+  if (activePointers.size <= 1) endPan();
+});
+
+container.addEventListener('pointerleave', function(e) {
+  if (activePointers.size <= 1) endPan();
+});
+
+// 滚轮缩放
+container.addEventListener('wheel', function(e) {
+  e.preventDefault();
+  const dz = e.deltaY < 0 ? CONFIG.ZOOM_STEP : -CONFIG.ZOOM_STEP;
+  zoomAt(e.clientX, e.clientY, dz);
+}, { passive: false });
+
+// ============================================================
+//  节点编辑
+// ============================================================
+let editingNodeId = null;
+
+function startEdit(nodeEl, nodeData) {
+  if (editingNodeId === nodeData.id) return;
+
+  // 结束之前的编辑
+  if (editingNodeId) {
+    endEdit(true);
+  }
+
+  editingNodeId = nodeData.id;
+  nodeEl.classList.add('editing');
+  const textSpan = nodeEl.querySelector('.node-text');
+  textSpan.contentEditable = 'true';
+  textSpan.focus();
+
+  // 选中全部文字
+  const range = document.createRange();
+  range.selectNodeContents(textSpan);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function endEdit(save) {
+  if (!editingNodeId) return;
+
+  const nodeEl = document.querySelector(`.node[data-node-id="${editingNodeId}"]`);
+  if (nodeEl) {
+    nodeEl.classList.remove('editing');
+    const textSpan = nodeEl.querySelector('.node-text');
+    textSpan.contentEditable = 'false';
+    if (save) {
+      const text = textSpan.textContent.trim();
+      updateNodeText(editingNodeId, text);
+      fullRender();
+    }
+  }
+  editingNodeId = null;
+}
+
+// 节点层事件委托
+nodesLayer.addEventListener('dblclick', function(e) {
+  const nodeEl = e.target.closest('.node');
+  if (!nodeEl) return;
+  // 如果点击在按钮上，不触发编辑
+  if (e.target.closest('button')) return;
+
+  const nodeId = nodeEl.dataset.nodeId;
+  const nodeData = findNode(nodeId, mindmapData);
+  if (!nodeData) return;
+
+  startEdit(nodeEl, nodeData);
+});
+
+// 编辑时按 Enter 或 Escape 结束编辑
+document.addEventListener('keydown', function(e) {
+  if (!editingNodeId) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    endEdit(true);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    endEdit(false);
+    fullRender(); // 恢复原文字
+  }
+});
+
+// 点击空白处结束编辑
+document.addEventListener('pointerdown', function(e) {
+  if (!editingNodeId) return;
+  const nodeEl = e.target.closest(`.node[data-node-id="${editingNodeId}"]`);
+  if (!nodeEl) {
+    // 延迟执行，避免在点击过程中销毁DOM影响后续事件
+    setTimeout(() => endEdit(true), 0);
+  }
+});
+
+// ---- 按钮事件委托 ----
+nodesLayer.addEventListener('pointerdown', function(e) {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  e.stopPropagation();
+  e.preventDefault();
+
+  const nodeEl = btn.closest('.node');
+  if (!nodeEl) return;
+  const nodeId = nodeEl.dataset.nodeId;
+
+  if (btn.classList.contains('btn-add')) {
+    const child = addChildNode(nodeId);
+    if (child) {
+      fullRender();
+      // 自动进入编辑
+      setTimeout(() => {
+        const childEl = document.querySelector(`.node[data-node-id="${child.id}"]`);
+        if (childEl) {
+          const childData = findNode(child.id, mindmapData);
+          startEdit(childEl, childData);
+        }
+      }, 100);
+    }
+  } else if (btn.classList.contains('btn-del')) {
+    if (nodeId === mindmapData.id) return;
+    if (deleteNode(nodeId)) {
+      fullRender();
+    }
+  }
+});
+
+// ============================================================
+//  拖拽系统
+// ============================================================
+let dragState = null;
+
+function getCanvasPos(e) {
+  return screenToCanvas(e.clientX, e.clientY);
+}
+
+function findNodeAtPos(canvasX, canvasY, excludeId) {
+  // 遍历所有节点，找到包含该点的节点（从最深的开始）
+  const nodeEls = document.querySelectorAll('.node');
+  for (const el of nodeEls) {
+    const id = el.dataset.nodeId;
+    if (id === excludeId) continue;
+    const layout = nodeLayouts[id];
+    if (!layout) continue;
+
+    const nx = layout.x;
+    const ny = layout.y - layout.height / 2;
+    const nw = layout.width;
+    const nh = layout.height;
+
+    if (canvasX >= nx && canvasX <= nx + nw && canvasY >= ny && canvasY <= ny + nh) {
+      // 找到最深的匹配（因为是按DOM顺序，后面的可能覆盖前面的）
+      return { id, layout, el };
+    }
+  }
+  return null;
+}
+
+function findInsertionIndex(parentId, canvasY) {
+  const parent = findNode(parentId, mindmapData);
+  if (!parent) return -1;
+
+  const children = parent.children;
+  if (children.length === 0) return 0;
+
+  for (let i = 0; i < children.length; i++) {
+    const layout = nodeLayouts[children[i].id];
+    if (!layout) continue;
+    const midY = layout.y;
+    if (canvasY < midY) return i;
+  }
+  return children.length;
+}
+
+nodesLayer.addEventListener('pointerdown', function(e) {
+  // 只在节点文字区域启动拖拽
+  const textSpan = e.target.closest('.node-text');
+  if (!textSpan) return;
+  const nodeEl = textSpan.closest('.node');
+  if (!nodeEl) return;
+  const nodeId = nodeEl.dataset.nodeId;
+  if (nodeId === mindmapData.id) return; // 根节点不可拖拽
+  if (editingNodeId) return; // 编辑中不拖拽
+
+  // 记录拖拽起点
+  dragState = {
+    nodeId: nodeId,
+    startScreenX: e.clientX,
+    startScreenY: e.clientY,
+    startPanX: panX,
+    startPanY: panY,
+    started: false,
+    ghost: null,
+    dropIndicator: null,
+    targetNodeEl: null,
+  };
+
+  e.stopPropagation();
+  e.preventDefault();
+});
+
+document.addEventListener('pointermove', function(e) {
+  if (!dragState) return;
+
+  const dx = e.clientX - dragState.startScreenX;
+  const dy = e.clientY - dragState.startScreenY;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+
+  if (!dragState.started) {
+    if (dist < CONFIG.DRAG_THRESHOLD) return;
+    // 启动拖拽
+    dragState.started = true;
+
+    const nodeData = findNode(dragState.nodeId, mindmapData);
+    if (!nodeData) { dragState = null; return; }
+
+    // 创建拖拽幽灵
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    ghost.textContent = nodeData.text || '(空)';
+    document.body.appendChild(ghost);
+    dragState.ghost = ghost;
+
+    // 创建放置指示器
+    const indicator = document.createElement('div');
+    indicator.className = 'drop-indicator';
+    document.body.appendChild(indicator);
+    dragState.dropIndicator = indicator;
+
+    container.classList.add('dragging-node');
+  }
+
+  // 移动幽灵
+  if (dragState.ghost) {
+    dragState.ghost.style.left = e.clientX + 'px';
+    dragState.ghost.style.top = e.clientY + 'px';
+  }
+
+  // 检测放置目标
+  const cpos = getCanvasPos(e.clientX, e.clientY);
+  const targetNode = findNodeAtPos(cpos.x, cpos.y, dragState.nodeId);
+
+  // 清除旧的高亮
+  if (dragState.targetNodeEl) {
+    dragState.targetNodeEl.classList.remove('drop-target');
+    dragState.targetNodeEl = null;
+  }
+  // 清除旧的连线高亮
+  document.querySelectorAll('.lines-layer path.drop-highlight').forEach(p => p.classList.remove('drop-highlight'));
+
+  if (targetNode) {
+    // 高亮目标节点
+    targetNode.el.classList.add('drop-target');
+    dragState.targetNodeEl = targetNode.el;
+    // 高亮连线
+    const line = document.getElementById('line-' + targetNode.id);
+    if (line) line.classList.add('drop-highlight');
+    // 隐藏插入指示器
+    if (dragState.dropIndicator) {
+      dragState.dropIndicator.style.display = 'none';
+    }
+    dragState._dropType = 'reparent';
+    dragState._dropTargetId = targetNode.id;
+  } else {
+    // 检查是否在同级之间
+    const info = findParent(dragState.nodeId, mindmapData, null);
+    if (info) {
+      const insertIdx = findInsertionIndex(info.parent.id, cpos.y);
+      if (insertIdx >= 0 && insertIdx !== info.index && insertIdx !== info.index + 1) {
+        // 显示插入指示线
+        if (dragState.dropIndicator) {
+          dragState.dropIndicator.style.display = 'block';
+          // 计算指示器在屏幕上的位置
+          const children = info.parent.children;
+          let refY;
+          if (insertIdx < children.length) {
+            const layout = nodeLayouts[children[insertIdx].id];
+            refY = layout ? layout.y - layout.height / 2 - 4 : 0;
+          } else {
+            const lastLayout = nodeLayouts[children[children.length - 1].id];
+            refY = lastLayout ? lastLayout.y + lastLayout.height / 2 + 4 : 0;
+          }
+          // 转换到屏幕坐标
+          const parentLayout = nodeLayouts[info.parent.id];
+          const sx = (parentLayout ? parentLayout.x + 20 : 0) * zoom + panX;
+          const sy = refY * zoom + panY;
+          dragState.dropIndicator.style.left = sx + 'px';
+          dragState.dropIndicator.style.top = sy + 'px';
+          const indicatorWidth = (parentLayout ? parentLayout.width - 40 : 80) * zoom;
+          dragState.dropIndicator.style.width = indicatorWidth + 'px';
+        }
+        dragState._dropType = 'reorder';
+        dragState._dropIndex = insertIdx;
+      } else {
+        if (dragState.dropIndicator) dragState.dropIndicator.style.display = 'none';
+        dragState._dropType = null;
+      }
+    }
+  }
+});
+
+document.addEventListener('pointerup', function(e) {
+  if (!dragState) return;
+
+  if (dragState.started && dragState._dropType) {
+    if (dragState._dropType === 'reparent') {
+      moveNode(dragState.nodeId, dragState._dropTargetId, findNode(dragState._dropTargetId, mindmapData).children.length);
+    } else if (dragState._dropType === 'reorder') {
+      reorderNode(dragState.nodeId, dragState._dropIndex);
+    }
+    fullRender();
+  }
+
+  // 清理
+  if (dragState.ghost) dragState.ghost.remove();
+  if (dragState.dropIndicator) dragState.dropIndicator.remove();
+  if (dragState.targetNodeEl) dragState.targetNodeEl.classList.remove('drop-target');
+  document.querySelectorAll('.lines-layer path.drop-highlight').forEach(p => p.classList.remove('drop-highlight'));
+  container.classList.remove('dragging-node');
+
+  dragState = null;
+});
+
+function cancelDrag() {
+  if (!dragState) return;
+  if (dragState.ghost) dragState.ghost.remove();
+  if (dragState.dropIndicator) dragState.dropIndicator.remove();
+  if (dragState.targetNodeEl) dragState.targetNodeEl.classList.remove('drop-target');
+  document.querySelectorAll('.lines-layer path.drop-highlight').forEach(p => p.classList.remove('drop-highlight'));
+  container.classList.remove('dragging-node');
+  dragState = null;
+}
+
+document.addEventListener('pointerleave', function(e) {
+  if (dragState) cancelDrag();
+});
+
+document.addEventListener('pointercancel', function(e) {
+  if (dragState) cancelDrag();
+});// ============================================================
+//  工具栏
+// ============================================================
+document.getElementById('btn-zoom-in').addEventListener('click', function() {
+  zoomAt(container.clientWidth / 2, container.clientHeight / 2, CONFIG.ZOOM_STEP);
+});
+
+document.getElementById('btn-zoom-out').addEventListener('click', function() {
+  zoomAt(container.clientWidth / 2, container.clientHeight / 2, -CONFIG.ZOOM_STEP);
+});
+
+document.getElementById('btn-fit').addEventListener('click', fitToScreen);
+
+document.getElementById('btn-reset').addEventListener('click', function() {
+  if (confirm('确定要重置所有数据吗？这将清除你的所有修改，恢复为默认模板。')) {
+    resetData();
+    fitToScreen();
+  }
+});
+
+// ============================================================
+//  响应式处理
+// ============================================================
+window.addEventListener('resize', function() {
+  // 不需要重新布局，只需要调整fit
+});
+
+// ============================================================
+//  初始化
+// ============================================================
+function init() {
+  // 加载数据
+  const saved = loadData();
+  if (saved) {
+    mindmapData = saved;
+  } else {
+    mindmapData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    assignIds(mindmapData);
+    saveData();
+  }
+
+  fullRender();
+
+  // 首次加载适应屏幕
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      fitToScreen();
+    });
+  });
+}
+
+init();
+</script>
+</body>
+</html>
